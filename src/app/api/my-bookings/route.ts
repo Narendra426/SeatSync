@@ -1,12 +1,10 @@
 
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 
-async function getAuthenticatedUser() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("auth_token")?.value;
+async function getAuthenticatedUser(request: NextRequest) {
+  const token = request.cookies.get("auth_token")?.value;
 
   if (!token) return null;
 
@@ -23,9 +21,9 @@ async function getAuthenticatedUser() {
   return { id: payload.userId };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthenticatedUser();
+    const user = await getAuthenticatedUser(request);
 
     if (!user) {
       return NextResponse.json(

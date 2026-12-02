@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 type EventData = {
@@ -22,7 +22,7 @@ type Availability = {
   availableSeats: number;
 };
 
-export default function EventBookingPage() {
+function EventBookingContent() {
   const params = useParams();
   const router = useRouter();
   const eventId = params.id as string;
@@ -301,5 +301,19 @@ export default function EventBookingPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function EventBookingPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
+          Loading event...
+        </main>
+      }
+    >
+      <EventBookingContent />
+    </Suspense>
   );
 }
