@@ -1,69 +1,311 @@
-import Image from "next/image";
+
+"use client";
+
+import { useEffect, useState } from "react";
+
+type EventItem = {
+  id: string;
+  title: string;
+  description: string | null;
+  capacity: number;
+  organizer: { name: string };
+};
+
+type Availability = {
+  availableSeats: number;
+};
 
 export default function Home() {
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [availability, setAvailability] = useState<
+    Record<string, Availability>
+  >({});
+  const [loading, setLoading] = useState(true);
+  const [loggedIn, setLoggedIn] = useState(false);
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        // Check login status
+        const authResponse = await fetch("/api/auth/me");
+        setLoggedIn(authResponse.ok);
+
+        // Load events
+        const response = await fetch("/api/events");
+        if (!response.ok) throw new Error("Unable to load events");
+
+        const data = await response.json();
+        const eventList: EventItem[] = data.events ?? [];
+
+        setEvents(eventList);
+
+        const results = await Promise.all(
+          eventList.map(async (event) => {
+            const res = await fetch(`/api/events/${event.id}`);
+
+            if (!res.ok) {
+              return [event.id, { availableSeats: 0 }] as const;
+            }
+
+            const details = await res.json();
+
+            return [
+              event.id,
+              details.availability,
+            ] as const;
+          })
+        );
+
+        setAvailability(Object.fromEntries(results));
+      } catch (error) {
+        console.error("Event loading error:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
+  }, []);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
+    <main className="min-h-screen bg-slate-950 text-white">
+      <header className="border-b border-white/10">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <a href="/" className="text-2xl font-bold tracking-tight">
+            Seat<span className="text-cyan-400">Sync</span>
+          </a>
+
+          <div className="flex items-center gap-6 text-sm">
             <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              href="#events"
+              className="text-slate-300 hover:text-cyan-400"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+              Explore Events
+            </a>
+
+            {loggedIn ? (
+              <a
+                href="/my-bookings"
+                className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-300"
+              >
+                My Bookings
+              </a>
+            ) : (
+              <>
+                <a
+                  href="/login"
+                  className="rounded-lg border border-white/20 px-4 py-2 hover:bg-white/10"
+                >
+                  Login
+                </a>
+
+                <a
+                  href="/register"
+                  className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-300"
+                >
+                  Get Started
+                </a>
+              </>
+            )}
+          </div>
+        </nav>
+      </header>
+
+      <section className="mx-auto grid max-w-7xl gap-12 px-6 py-24 md:grid-cols-2 md:items-center">
+        <div>
+          <p className="mb-5 inline-block rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm text-cyan-300">
+            SMART EVENT BOOKING PLATFORM
           </p>
+
+          <h1 className="text-5xl font-bold leading-tight md:text-7xl">
+            Your Events.
+            <br />
+            Your Seats.
+            <br />
+            <span className="text-cyan-400">Your Moment.</span>
+          </h1>
+
+          <p className="mt-6 max-w-xl text-lg leading-8 text-slate-400">
+            Discover exciting events, check real-time seat availability,
+            and secure your spot with a simple and reliable booking
+            experience.
+          </p>
+
+          <div className="mt-9 flex flex-wrap gap-4">
+            <a
+              href="#events"
+              className="rounded-xl bg-cyan-400 px-7 py-3.5 font-bold text-slate-950 transition hover:bg-cyan-300"
+            >
+              Explore Events →
+            </a>
+
+            {!loggedIn && (
+              <a
+                href="/register"
+                className="rounded-xl border border-white/20 px-7 py-3.5 font-semibold hover:bg-white/10"
+              >
+                Create Account
+              </a>
+            )}
+          </div>
+
+          <div className="mt-12 grid max-w-md grid-cols-3 gap-4">
+            <div>
+              <p className="text-2xl font-bold text-cyan-400">Live</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Seat Availability
+              </p>
+            </div>
+
+            <div>
+              <p className="text-2xl font-bold text-cyan-400">5 Min</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Temporary Hold
+              </p>
+            </div>
+
+            <div>
+              <p className="text-2xl font-bold text-cyan-400">Secure</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Booking System
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="relative rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-cyan-400/15 via-blue-500/10 to-purple-500/10 p-8 md:p-12">
+          <div className="absolute right-8 top-8 h-24 w-24 rounded-full bg-cyan-400/20 blur-3xl" />
+
+          <div className="relative rounded-2xl border border-white/10 bg-slate-900/90 p-7 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-slate-400">
+                SEATSYNC EXPERIENCE
+              </span>
+
+              <span className="rounded-full bg-green-400/10 px-3 py-1 text-xs text-green-400">
+                ● Real-time
+              </span>
+            </div>
+
+            <h2 className="mt-8 text-3xl font-bold">
+              Book smarter.
+              <br />
+              Enjoy more.
+            </h2>
+
+            <div className="mt-8 grid grid-cols-5 gap-3">
+              {Array.from({ length: 20 }).map((_, index) => (
+                <div
+                  key={index}
+                  className={`aspect-square rounded-lg ${
+                    [3, 8, 14].includes(index)
+                      ? "bg-slate-700"
+                      : "border border-cyan-400/40 bg-cyan-400/20"
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between text-xs text-slate-400">
+              <span>Available seats</span>
+              <span>Reserved seats</span>
+            </div>
+
+            <p className="mt-8 rounded-xl bg-cyan-400/10 p-4 text-center text-sm text-cyan-300">
+              Your seat is just a few clicks away.
+            </p>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section id="events" className="bg-slate-900/70 px-6 py-20">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold tracking-widest text-cyan-400">
+                DISCOVER
+              </p>
+
+              <h2 className="mt-3 text-3xl font-bold md:text-4xl">
+                Explore Events
+              </h2>
+
+              <p className="mt-3 text-slate-400">
+                Find your next experience and secure your seat.
+              </p>
+            </div>
+
+            <span className="text-sm text-slate-400">
+              {events.length} events available
+            </span>
+          </div>
+
+          {loading ? (
+            <p className="py-16 text-center text-slate-400">
+              Loading events...
+            </p>
+          ) : events.length === 0 ? (
+            <div className="mt-10 rounded-2xl border border-white/10 p-12 text-center">
+              <p className="text-xl font-semibold">No events yet</p>
+              <p className="mt-2 text-slate-400">
+                New events will appear here when organisers publish them.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {events.map((event) => (
+                <article
+                  key={event.id}
+                  className="rounded-2xl border border-white/10 bg-slate-950 p-6 transition hover:-translate-y-1 hover:border-cyan-400/50"
+                >
+                  <div className="mb-5 flex h-36 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-500/20">
+                    <span className="text-5xl">🎟️</span>
+                  </div>
+
+                  <h3 className="text-xl font-bold">
+                    {event.title}
+                  </h3>
+
+                  <p className="mt-2 min-h-12 text-sm leading-6 text-slate-400">
+                    {event.description || "Join this exciting event."}
+                  </p>
+
+                  <p className="mt-4 text-sm text-slate-400">
+                    Organised by {event.organizer?.name ?? "Event organiser"}
+                  </p>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
+                    <div>
+                      <p className="text-xl font-bold text-cyan-400">
+                        {availability[event.id]?.availableSeats ?? "—"}
+                      </p>
+
+                      <p className="text-xs text-slate-500">
+                        Seats available
+                      </p>
+                    </div>
+
+                    <a
+                      href={
+                        loggedIn
+                          ? `/events/${event.id}`
+                          : `/login?redirect=/events/${event.id}`
+                      }
+                      className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300"
+                    >
+                      Book Now
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <footer className="border-t border-white/10 px-6 py-8 text-center text-sm text-slate-500">
+        © 2026 SeatSync. Smart Event Booking & Real-Time Seat Management.
+      </footer>
+    </main>
   );
 }
