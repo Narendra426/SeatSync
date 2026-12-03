@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type EventItem = {
   id: string;
@@ -16,12 +17,33 @@ type Availability = {
 };
 
 export default function Home() {
+  const router = useRouter();
+
   const [events, setEvents] = useState<EventItem[]>([]);
   const [availability, setAvailability] = useState<
     Record<string, Availability>
   >({});
   const [loading, setLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
+
+  async function handleLogout() {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Logout failed");
+      }
+
+      setLoggedIn(false);
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert("Unable to logout. Please try again.");
+    }
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -84,12 +106,21 @@ export default function Home() {
             </a>
 
             {loggedIn ? (
-              <a
-                href="/my-bookings"
-                className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-300"
-              >
-                My Bookings
-              </a>
+              <>
+                <a
+                  href="/my-bookings"
+                  className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-300"
+                >
+                  My Bookings
+                </a>
+
+                <button
+                  onClick={handleLogout}
+                  className="rounded-lg border border-red-400/50 px-4 py-2 font-semibold text-red-400 hover:bg-red-400/10"
+                >
+                  Logout
+                </button>
+              </>
             ) : (
               <>
                 <a
