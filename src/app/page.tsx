@@ -25,6 +25,7 @@ export default function Home() {
   >({});
   const [loading, setLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   async function handleLogout() {
     try {
@@ -37,6 +38,7 @@ export default function Home() {
       }
 
       setLoggedIn(false);
+      setUserRole(null);
       router.push("/");
       router.refresh();
     } catch (error) {
@@ -48,13 +50,24 @@ export default function Home() {
   useEffect(() => {
     async function loadData() {
       try {
-        // Check login status
+        // Check login status and user role
         const authResponse = await fetch("/api/auth/me");
-        setLoggedIn(authResponse.ok);
+
+        if (authResponse.ok) {
+          const authData = await authResponse.json();
+          setLoggedIn(true);
+          setUserRole(authData.user?.role ?? null);
+        } else {
+          setLoggedIn(false);
+          setUserRole(null);
+        }
 
         // Load events
         const response = await fetch("/api/events");
-        if (!response.ok) throw new Error("Unable to load events");
+
+        if (!response.ok) {
+          throw new Error("Unable to load events");
+        }
 
         const data = await response.json();
         const eventList: EventItem[] = data.events ?? [];
@@ -66,7 +79,10 @@ export default function Home() {
             const res = await fetch(`/api/events/${event.id}`);
 
             if (!res.ok) {
-              return [event.id, { availableSeats: 0 }] as const;
+              return [
+                event.id,
+                { availableSeats: 0 },
+              ] as const;
             }
 
             const details = await res.json();
@@ -91,13 +107,14 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-white">
+      {/* Navigation */}
       <header className="border-b border-white/10">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+        <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <a href="/" className="text-2xl font-bold tracking-tight">
             Seat<span className="text-cyan-400">Sync</span>
           </a>
 
-          <div className="flex items-center gap-6 text-sm">
+          <div className="flex flex-wrap items-center gap-4 text-sm">
             <a
               href="#events"
               className="text-slate-300 hover:text-cyan-400"
@@ -107,6 +124,15 @@ export default function Home() {
 
             {loggedIn ? (
               <>
+                {userRole === "ORGANIZER" && (
+                  <a
+                    href="/organizer"
+                    className="rounded-lg bg-purple-500 px-4 py-2 font-semibold text-white hover:bg-purple-400"
+                  >
+                    Organizer Dashboard
+                  </a>
+                )}
+
                 <a
                   href="/my-bookings"
                   className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-300"
@@ -142,6 +168,7 @@ export default function Home() {
         </nav>
       </header>
 
+      {/* Hero Section */}
       <section className="mx-auto grid max-w-7xl gap-12 px-6 py-24 md:grid-cols-2 md:items-center">
         <div>
           <p className="mb-5 inline-block rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm text-cyan-300">
@@ -204,6 +231,7 @@ export default function Home() {
           </div>
         </div>
 
+        {/* SeatSync Illustration */}
         <div className="relative rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-cyan-400/15 via-blue-500/10 to-purple-500/10 p-8 md:p-12">
           <div className="absolute right-8 top-8 h-24 w-24 rounded-full bg-cyan-400/20 blur-3xl" />
 
@@ -249,6 +277,7 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Events Section */}
       <section id="events" className="bg-slate-900/70 px-6 py-20">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -278,6 +307,7 @@ export default function Home() {
           ) : events.length === 0 ? (
             <div className="mt-10 rounded-2xl border border-white/10 p-12 text-center">
               <p className="text-xl font-semibold">No events yet</p>
+
               <p className="mt-2 text-slate-400">
                 New events will appear here when organisers publish them.
               </p>
@@ -302,7 +332,8 @@ export default function Home() {
                   </p>
 
                   <p className="mt-4 text-sm text-slate-400">
-                    Organised by {event.organizer?.name ?? "Event organiser"}
+                    Organised by{" "}
+                    {event.organizer?.name ?? "Event organiser"}
                   </p>
 
                   <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
@@ -334,6 +365,7 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Footer */}
       <footer className="border-t border-white/10 px-6 py-8 text-center text-sm text-slate-500">
         © 2026 SeatSync. Smart Event Booking & Real-Time Seat Management.
       </footer>
