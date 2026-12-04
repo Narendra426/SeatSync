@@ -171,5 +171,3 @@ AI helped me move through unfamiliar technical areas, but I learned to question 
 
 
 I take responsibility for understanding, integrating, and testing the final implementation of SeatSync.
-
-
