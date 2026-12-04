@@ -1,12 +1,12 @@
-\# PROMPTS.md
+﻿# PROMPTS.md
 
 
 
-\# AI Usage, Debugging and Development Decisions
+# AI Usage, Debugging and Development Decisions
 
 
 
-\## 1. How I Used AI
+## 1. How I Used AI
 
 
 
@@ -18,11 +18,11 @@ I used it mainly when I faced issues with Next.js, Prisma, PostgreSQL, authentic
 
 
 
-\## 2. Where AI Suggestions Needed Correction or Verification
+## 2. Where AI Suggestions Needed Correction or Verification
 
 
 
-\### Next.js 16 Build Compatibility
+### Next.js 16 Build Compatibility
 
 
 
@@ -38,11 +38,11 @@ I used the actual Vercel build output to identify the problems, reviewed the aff
 
 
 
-\*\*What I learned:\*\* A solution that works in development mode is not necessarily compatible with production build requirements.
+**What I learned:** A solution that works in development mode is not necessarily compatible with production build requirements.
 
 
 
-\### Prisma 7 and PostgreSQL Configuration
+### Prisma 7 and PostgreSQL Configuration
 
 
 
@@ -58,11 +58,11 @@ I also created a backup branch before applying the new seat-related migration to
 
 
 
-\*\*What I learned:\*\* Database configuration and migrations must be verified carefully, especially when moving from local development to a production database.
+**What I learned:** Database configuration and migrations must be verified carefully, especially when moving from local development to a production database.
 
 
 
-\### Seat Allocation and Booking Consistency
+### Seat Allocation and Booking Consistency
 
 
 
@@ -78,11 +78,11 @@ I tested competing booking attempts and verified that a seat already held or boo
 
 
 
-\*\*What I learned:\*\* Booking correctness must be handled by the backend and database, not just by the user interface.
+**What I learned:** Booking correctness must be handled by the backend and database, not just by the user interface.
 
 
 
-\### Hold Expiration and Idempotency
+### Hold Expiration and Idempotency
 
 
 
@@ -94,11 +94,11 @@ I implemented the hold expiration and confirmation workflow, then tested expired
 
 
 
-\*\*What I learned:\*\* Retrying a request should not accidentally create duplicate transactions or bookings.
+**What I learned:** Retrying a request should not accidentally create duplicate transactions or bookings.
 
 
 
-\## 3. Important Prompts and Development Tasks
+## 3. Important Prompts and Development Tasks
 
 
 
@@ -106,19 +106,19 @@ The following are representative tasks for which I used AI assistance during dev
 
 
 
-\- Help me understand the limited-capacity event booking challenge and break it into implementable modules.
+- Help me understand the limited-capacity event booking challenge and break it into implementable modules.
 
-\- Help me structure authentication, event management, seat holds, booking confirmation, cancellation, and booking history using Next.js and Prisma.
+- Help me structure authentication, event management, seat holds, booking confirmation, cancellation, and booking history using Next.js and Prisma.
 
-\- Help me troubleshoot Prisma 7 and Neon PostgreSQL configuration issues.
+- Help me troubleshoot Prisma 7 and Neon PostgreSQL configuration issues.
 
-\- Help me understand and fix Next.js 16 production build errors using the actual build output.
+- Help me understand and fix Next.js 16 production build errors using the actual build output.
 
-\- Help me implement database-backed seat allocation and prevent duplicate seat bookings.
+- Help me implement database-backed seat allocation and prevent duplicate seat bookings.
 
-\- Help me verify hold expiration and idempotent confirmation behaviour.
+- Help me verify hold expiration and idempotent confirmation behaviour.
 
-\- Help me review the application workflows and identify missing test cases.
+- Help me review the application workflows and identify missing test cases.
 
 
 
@@ -126,7 +126,7 @@ These prompts represent the main areas of assistance rather than a claim that ev
 
 
 
-\## 4. Testing and Verification Performed
+## 4. Testing and Verification Performed
 
 
 
@@ -134,23 +134,23 @@ I tested the deployed application and checked the important workflows:
 
 
 
-\- User registration and login.
+- User registration and login.
 
-\- Event browsing and event details.
+- Event browsing and event details.
 
-\- Organizer access and event creation.
+- Organizer access and event creation.
 
-\- Seat selection and temporary holds.
+- Seat selection and temporary holds.
 
-\- Hold expiration and release of seats.
+- Hold expiration and release of seats.
 
-\- Booking confirmation and repeated confirmation requests.
+- Booking confirmation and repeated confirmation requests.
 
-\- Prevention of conflicting seat bookings by different users.
+- Prevention of conflicting seat bookings by different users.
 
-\- Booking cancellation.
+- Booking cancellation.
 
-\- My Bookings page, including seat numbers and booking status.
+- My Bookings page, including seat numbers and booking status.
 
 
 
@@ -158,7 +158,7 @@ I also checked the production database migration and verified that the deployed 
 
 
 
-\## 5. My Key Takeaways
+## 5. My Key Takeaways
 
 
 
@@ -171,4 +171,5 @@ AI helped me move through unfamiliar technical areas, but I learned to question 
 
 
 I take responsibility for understanding, integrating, and testing the final implementation of SeatSync.
+
 
