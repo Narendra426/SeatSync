@@ -41,18 +41,37 @@ export async function POST(
 
     const { id: eventId } = await context.params;
     const body = await request.json();
-    const seatCount = Number(body.seatCount);
 
-    if (!Number.isInteger(seatCount) || seatCount < 1) {
+    const seatNumbers: number[] = body.seatNumbers;
+
+    if (
+      !Array.isArray(seatNumbers) ||
+      seatNumbers.length < 1 ||
+      !seatNumbers.every(
+        (number) =>
+          Number.isSafeInteger(number) && number > 0
+      )
+    ) {
       return NextResponse.json(
-        { message: "Seat count must be a positive integer." },
+        { message: "Select at least one valid seat number." },
         { status: 400 }
       );
     }
 
-    const hold = await prisma.$transaction(
+    if (new Set(seatNumbers).size !== seatNumbers.length) {
+      return NextResponse.json(
+        { message: "Duplicate seat numbers are not allowed." },
+        { status: 400 }
+      );
+    }
+
+    const sortedSeatNumbers = [...seatNumbers].sort(
+      (a, b) => a - b
+    );
+
+    const result = await prisma.$transaction(
       async (tx) => {
-        // Lock event row to prevent simultaneous overbooking.
+        // Serialize all seat allocation operations for this event.
         const events = await tx.$queryRaw<
           { id: string; capacity: number }[]
         >`
@@ -63,62 +82,99 @@ export async function POST(
         `;
 
         if (events.length === 0) {
-          throw new Error("EVENT_NOT_FOUND");
+          return { error: "EVENT_NOT_FOUND" as const };
         }
 
         const now = new Date();
 
-        // Expire old holds.
-        await tx.hold.updateMany({
+        // Find expired active holds.
+        const expiredHolds = await tx.hold.findMany({
           where: {
             eventId,
             status: "ACTIVE",
             expiresAt: { lte: now },
           },
-          data: { status: "EXPIRED" },
+          select: { id: true },
         });
 
-        // Calculate active held seats.
-        const activeHolds = await tx.hold.aggregate({
+        const expiredHoldIds = expiredHolds.map(
+          (hold) => hold.id
+        );
+
+        if (expiredHoldIds.length > 0) {
+          await tx.hold.updateMany({
+            where: {
+              id: { in: expiredHoldIds },
+            },
+            data: { status: "EXPIRED" },
+          });
+
+          // Release seats from expired holds.
+          await tx.eventSeat.updateMany({
+            where: {
+              eventId,
+              holdId: { in: expiredHoldIds },
+            },
+            data: {
+              status: "AVAILABLE",
+              holdId: null,
+            },
+          });
+        }
+
+        if (
+          sortedSeatNumbers.some(
+            (number) => number > events[0].capacity
+          )
+        ) {
+          return { error: "INVALID_SEAT_NUMBER" as const };
+        }
+
+        // Verify every requested seat exists and is available.
+        const availableSeats = await tx.eventSeat.findMany({
           where: {
             eventId,
-            status: "ACTIVE",
-            expiresAt: { gt: now },
+            seatNumber: { in: sortedSeatNumbers },
+            status: "AVAILABLE",
           },
-          _sum: { seatCount: true },
+          select: {
+            id: true,
+            seatNumber: true,
+          },
         });
 
-        // Calculate confirmed bookings.
-        const confirmedBookings = await tx.booking.aggregate({
-          where: {
-            eventId,
-            status: "CONFIRMED",
-          },
-          _sum: { seatCount: true },
-        });
-
-        const heldSeats = activeHolds._sum.seatCount ?? 0;
-        const bookedSeats = confirmedBookings._sum.seatCount ?? 0;
-
-        const availableSeats =
-          events[0].capacity - heldSeats - bookedSeats;
-
-        if (seatCount > availableSeats) {
-          throw new Error("INSUFFICIENT_SEATS");
+        if (availableSeats.length !== sortedSeatNumbers.length) {
+          return { error: "SEATS_UNAVAILABLE" as const };
         }
 
         const expiresAt = new Date(
           Date.now() + HOLD_DURATION_MINUTES * 60 * 1000
         );
 
-        return await tx.hold.create({
+        const hold = await tx.hold.create({
           data: {
             eventId,
             userId: user.id,
-            seatCount,
+            seatCount: sortedSeatNumbers.length,
             expiresAt,
           },
         });
+
+        // Mark the selected physical seats as held.
+        await tx.eventSeat.updateMany({
+          where: {
+            id: {
+              in: availableSeats.map((seat) => seat.id),
+            },
+            status: "AVAILABLE",
+          },
+          data: {
+            status: "HELD",
+            holdId: hold.id,
+          },
+        });
+
+        return { hold };
       },
       {
         maxWait: 10000,
@@ -126,29 +182,37 @@ export async function POST(
       }
     );
 
+    if ("error" in result) {
+      if (result.error === "EVENT_NOT_FOUND") {
+        return NextResponse.json(
+          { message: "Event not found." },
+          { status: 404 }
+        );
+      }
+
+      if (result.error === "INVALID_SEAT_NUMBER") {
+        return NextResponse.json(
+          { message: "One or more seat numbers are invalid." },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json(
+        { message: "One or more selected seats are no longer available. Please refresh and select again." },
+        { status: 409 }
+      );
+    }
+
     return NextResponse.json(
       {
         message: "Seats held successfully.",
-        hold,
+        hold: result.hold,
+        seatNumbers: sortedSeatNumbers,
         holdDurationMinutes: HOLD_DURATION_MINUTES,
       },
       { status: 201 }
     );
   } catch (error) {
-    if (error instanceof Error && error.message === "EVENT_NOT_FOUND") {
-      return NextResponse.json(
-        { message: "Event not found." },
-        { status: 404 }
-      );
-    }
-
-    if (error instanceof Error && error.message === "INSUFFICIENT_SEATS") {
-      return NextResponse.json(
-        { message: "Not enough seats available." },
-        { status: 409 }
-      );
-    }
-
     console.error("Create hold error:", error);
 
     return NextResponse.json(

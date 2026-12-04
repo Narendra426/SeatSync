@@ -56,6 +56,15 @@ export async function GET(request: NextRequest) {
               capacity: true,
             },
           },
+          seats: {
+            select: {
+              seatNumber: true,
+              status: true,
+            },
+            orderBy: {
+              seatNumber: "asc",
+            },
+          },
         },
         orderBy: { createdAt: "desc" },
       }),
@@ -69,6 +78,15 @@ export async function GET(request: NextRequest) {
               title: true,
               description: true,
               capacity: true,
+            },
+          },
+          seats: {
+            select: {
+              seatNumber: true,
+              status: true,
+            },
+            orderBy: {
+              seatNumber: "asc",
             },
           },
         },

@@ -135,7 +135,21 @@ export async function POST(
             data: { status: "EXPIRED" },
           });
 
-          throw new Error("HOLD_EXPIRED");
+          // Release all seats attached to this expired hold.
+          await tx.eventSeat.updateMany({
+            where: {
+              eventId: hold.eventId,
+              holdId: hold.id,
+              status: "HELD",
+            },
+            data: {
+              status: "AVAILABLE",
+              holdId: null,
+            },
+          });
+
+          // Return instead of throwing, so expiry changes commit.
+          return { error: "HOLD_EXPIRED" as const };
         }
 
         // Reserve this idempotency key.
@@ -156,6 +170,25 @@ export async function POST(
             status: "CONFIRMED",
           },
         });
+
+        // Transfer the held seats to the confirmed booking.
+        const updatedSeats = await tx.eventSeat.updateMany({
+          where: {
+            eventId: hold.eventId,
+            holdId: hold.id,
+            status: "HELD",
+          },
+          data: {
+            status: "BOOKED",
+            holdId: null,
+            bookingId: booking.id,
+          },
+        });
+
+        // Never confirm a booking with missing seat assignments.
+        if (updatedSeats.count !== hold.seatCount) {
+          throw new Error("SEAT_ASSIGNMENT_MISMATCH");
+        }
 
         await tx.hold.update({
           where: { id: hold.id },
@@ -178,6 +211,15 @@ export async function POST(
       }
     );
 
+    if ("error" in result && result.error === "HOLD_EXPIRED") {
+      return NextResponse.json(
+        {
+          message: "Your hold has expired. Please reserve again.",
+        },
+        { status: 410 }
+      );
+    }
+
     return NextResponse.json(
       {
         message: result.alreadyConfirmed
@@ -199,10 +241,6 @@ export async function POST(
           status: 404,
           message: "Hold not found.",
         },
-        HOLD_EXPIRED: {
-          status: 410,
-          message: "Your hold has expired. Please reserve again.",
-        },
         HOLD_NOT_ACTIVE: {
           status: 409,
           message: "This hold is no longer active.",
@@ -218,6 +256,10 @@ export async function POST(
         IDEMPOTENCY_IN_PROGRESS: {
           status: 409,
           message: "This confirmation request is still processing.",
+        },
+        SEAT_ASSIGNMENT_MISMATCH: {
+          status: 409,
+          message: "Seat assignment mismatch. Please contact support.",
         },
       };
 
@@ -235,7 +277,10 @@ export async function POST(
         error.code === "P2002"
       ) {
         return NextResponse.json(
-          { message: "Duplicate confirmation request. Please retry with the same key." },
+          {
+            message:
+              "Duplicate confirmation request. Please retry with the same key.",
+          },
           { status: 409 }
         );
       }

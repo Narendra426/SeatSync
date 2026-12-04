@@ -10,12 +10,18 @@ type EventInfo = {
   capacity: number;
 };
 
+type SeatInfo = {
+  seatNumber: number;
+  status: string;
+};
+
 type Booking = {
   id: string;
   seatCount: number;
   status: string;
   createdAt: string;
   event: EventInfo;
+  seats: SeatInfo[];
 };
 
 type Hold = {
@@ -25,6 +31,7 @@ type Hold = {
   expiresAt: string;
   createdAt: string;
   event: EventInfo;
+  seats: SeatInfo[];
 };
 
 export default function MyBookingsPage() {
@@ -146,7 +153,20 @@ export default function MyBookingsPage() {
                     </p>
 
                     <p className="mt-4">
-                      Seats: <strong>{booking.seatCount}</strong>
+                      Number of Seats:{" "}
+                      <strong>{booking.seatCount}</strong>
+                    </p>
+
+                    <p className="mt-2">
+                      Seat Numbers:{" "}
+                      <strong className="text-cyan-400">
+                        {booking.seats?.length
+                          ? booking.seats
+                              .map((seat) => seat.seatNumber)
+                              .sort((a, b) => a - b)
+                              .join(", ")
+                          : "Not available"}
+                      </strong>
                     </p>
 
                     <p className="mt-2">
@@ -198,12 +218,27 @@ export default function MyBookingsPage() {
                     <h3 className="text-lg font-bold">
                       {hold.event.title}
                     </h3>
+
                     <p className="mt-2">
-                      Seats: {hold.seatCount}
+                      Number of Seats: {hold.seatCount}
                     </p>
+
+                    <p className="mt-2">
+                      Seat Numbers:{" "}
+                      <strong className="text-cyan-400">
+                        {hold.seats?.length
+                          ? hold.seats
+                              .map((seat) => seat.seatNumber)
+                              .sort((a, b) => a - b)
+                              .join(", ")
+                          : "Not available"}
+                      </strong>
+                    </p>
+
                     <p className="mt-2">
                       Hold status: {hold.status}
                     </p>
+
                     <p className="mt-2 text-sm text-slate-400">
                       Expires: {new Date(hold.expiresAt).toLocaleString()}
                     </p>

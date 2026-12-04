@@ -72,14 +72,29 @@ export async function POST(
           };
         }
 
+        // Mark the booking as cancelled.
         await tx.booking.update({
           where: { id: bookingId },
           data: { status: "CANCELLED" },
         });
 
+        // Mark the associated hold as cancelled.
         await tx.hold.update({
           where: { id: booking.holdId },
           data: { status: "CANCELLED" },
+        });
+
+        // Release all physical seats assigned to this booking.
+        await tx.eventSeat.updateMany({
+          where: {
+            eventId: booking.eventId,
+            bookingId: booking.id,
+            status: "BOOKED",
+          },
+          data: {
+            status: "AVAILABLE",
+            bookingId: null,
+          },
         });
 
         return {

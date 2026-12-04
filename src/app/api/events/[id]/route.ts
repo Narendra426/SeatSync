@@ -30,7 +30,7 @@ export async function GET(
 
     const availability = await prisma.$transaction(
       async (tx) => {
-        // Lock event row to keep availability calculations consistent.
+        // Lock the event row to serialize seat updates.
         await tx.$queryRaw`
           SELECT id
           FROM "Event"
@@ -40,42 +40,78 @@ export async function GET(
 
         const now = new Date();
 
-        // Expire old active holds.
-        await tx.hold.updateMany({
+        // Find holds that have expired.
+        const expiredHolds = await tx.hold.findMany({
           where: {
             eventId: id,
             status: "ACTIVE",
             expiresAt: { lte: now },
           },
-          data: { status: "EXPIRED" },
+          select: {
+            id: true,
+          },
         });
 
-        // Count seats in active holds.
-        const activeHolds = await tx.hold.aggregate({
+        const expiredHoldIds = expiredHolds.map(
+          (hold) => hold.id
+        );
+
+        if (expiredHoldIds.length > 0) {
+          // Mark expired holds.
+          await tx.hold.updateMany({
+            where: {
+              id: { in: expiredHoldIds },
+            },
+            data: {
+              status: "EXPIRED",
+            },
+          });
+
+          // Release seats belonging to expired holds.
+          await tx.eventSeat.updateMany({
+            where: {
+              eventId: id,
+              holdId: { in: expiredHoldIds },
+            },
+            data: {
+              status: "AVAILABLE",
+              holdId: null,
+            },
+          });
+        }
+
+        // Fetch all individual seats.
+        const seats = await tx.eventSeat.findMany({
           where: {
             eventId: id,
-            status: "ACTIVE",
-            expiresAt: { gt: now },
           },
-          _sum: { seatCount: true },
+          orderBy: {
+            seatNumber: "asc",
+          },
+          select: {
+            id: true,
+            seatNumber: true,
+            status: true,
+          },
         });
 
-        // Count seats in confirmed bookings.
-        const confirmedBookings = await tx.booking.aggregate({
-          where: {
-            eventId: id,
-            status: "CONFIRMED",
-          },
-          _sum: { seatCount: true },
-        });
+        const availableSeats = seats.filter(
+          (seat) => seat.status === "AVAILABLE"
+        ).length;
 
-        const heldSeats = activeHolds._sum.seatCount ?? 0;
-        const bookedSeats = confirmedBookings._sum.seatCount ?? 0;
+        const heldSeats = seats.filter(
+          (seat) => seat.status === "HELD"
+        ).length;
+
+        const bookedSeats = seats.filter(
+          (seat) => seat.status === "BOOKED"
+        ).length;
 
         return {
+          seats,
+          availableSeats,
           heldSeats,
           bookedSeats,
-          availableSeats: event.capacity - heldSeats - bookedSeats,
         };
       },
       {
@@ -88,6 +124,7 @@ export async function GET(
       {
         message: "Event fetched successfully.",
         event,
+        seats: availability.seats,
         availability: {
           capacity: event.capacity,
           activeHeldSeats: availability.heldSeats,

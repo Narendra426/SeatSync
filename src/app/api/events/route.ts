@@ -64,7 +64,7 @@ export async function GET() {
   }
 }
 
-// POST: Create a new event
+// POST: Create a new event with individual seats
 export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
@@ -95,25 +95,42 @@ export async function POST(request: NextRequest) {
 
     const capacity = Number(body.capacity);
 
-    if (!title || !Number.isInteger(capacity) || capacity <= 0) {
+    if (
+      !title ||
+      !Number.isSafeInteger(capacity) ||
+      capacity <= 0
+    ) {
       return NextResponse.json(
         { message: "Valid title and positive capacity are required." },
         { status: 400 }
       );
     }
 
-    const event = await prisma.event.create({
-      data: {
-        title,
-        description,
-        capacity,
-        organizerId: user.id,
-      },
+    // Create the event and all its seats in one transaction.
+    const event = await prisma.$transaction(async (tx) => {
+      const newEvent = await tx.event.create({
+        data: {
+          title,
+          description,
+          capacity,
+          organizerId: user.id,
+        },
+      });
+
+      await tx.eventSeat.createMany({
+        data: Array.from({ length: capacity }, (_, index) => ({
+          eventId: newEvent.id,
+          seatNumber: index + 1,
+          status: "AVAILABLE" as const,
+        })),
+      });
+
+      return newEvent;
     });
 
     return NextResponse.json(
       {
-        message: "Event created successfully.",
+        message: "Event and seats created successfully.",
         event,
       },
       { status: 201 }

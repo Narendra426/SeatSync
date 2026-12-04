@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -25,17 +24,23 @@ enum BookingStatus {
   CANCELLED
 }
 
-model User {
-  id             String           @id @default(cuid())
-  name           String
-  email          String           @unique
-  passwordHash   String
-  role           Role             @default(USER)
-  createdAt      DateTime         @default(now())
+enum SeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+}
 
-  events         Event[]          @relation("EventOrganizer")
-  holds          Hold[]
-  bookings       Booking[]
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+
+  events          Event[]          @relation("EventOrganizer")
+  holds           Hold[]
+  bookings        Booking[]
   idempotencyKeys IdempotencyKey[]
 }
 
@@ -47,9 +52,10 @@ model Event {
   organizerId String
   createdAt   DateTime @default(now())
 
-  organizer   User     @relation("EventOrganizer", fields: [organizerId], references: [id])
-  holds       Hold[]
-  bookings    Booking[]
+  organizer User        @relation("EventOrganizer", fields: [organizerId], references: [id])
+  holds     Hold[]
+  bookings  Booking[]
+  seats     EventSeat[]
 
   @@index([organizerId])
 }
@@ -64,9 +70,10 @@ model Hold {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  event     Event      @relation(fields: [eventId], references: [id])
-  user      User       @relation(fields: [userId], references: [id])
-  booking   Booking?
+  event   Event       @relation(fields: [eventId], references: [id])
+  user    User        @relation(fields: [userId], references: [id])
+  booking Booking?
+  seats   EventSeat[]
 
   @@index([eventId, status, expiresAt])
   @@index([userId])
@@ -82,12 +89,33 @@ model Booking {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  event     Event         @relation(fields: [eventId], references: [id])
-  user      User          @relation(fields: [userId], references: [id])
-  hold      Hold          @relation(fields: [holdId], references: [id])
+  event Event       @relation(fields: [eventId], references: [id])
+  user  User        @relation(fields: [userId], references: [id])
+  hold  Hold        @relation(fields: [holdId], references: [id])
+  seats EventSeat[]
 
   @@index([eventId, status])
   @@index([userId])
+}
+
+model EventSeat {
+  id         String     @id @default(cuid())
+  eventId    String
+  seatNumber Int
+  status     SeatStatus @default(AVAILABLE)
+  holdId     String?
+  bookingId  String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  event   Event    @relation(fields: [eventId], references: [id])
+  hold    Hold?    @relation(fields: [holdId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@unique([eventId, seatNumber])
+  @@index([eventId, status])
+  @@index([holdId])
+  @@index([bookingId])
 }
 
 model IdempotencyKey {
@@ -98,7 +126,7 @@ model IdempotencyKey {
   bookingId   String?
   createdAt   DateTime @default(now())
 
-  user        User     @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id])
 
   @@unique([userId, key])
 }
